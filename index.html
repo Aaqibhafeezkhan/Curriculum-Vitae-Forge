@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Curriculum Vitae Forge - A powerful, modern resume builder with drag-and-drop sections, live preview, PDF export, and smart suggestions.">
+    <title>Curriculum Vitae Forge</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+
+    <div class="progress-track" role="progressbar" aria-label="Resume completion progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" id="progressTrack">
+        <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <header class="app-header">
+        <div class="app-header-inner">
+            <div class="brand">
+                <span class="brand-name">CV Forge</span>
+                <span class="brand-tag">Resume Builder</span>
+            </div>
+            <nav class="header-actions" aria-label="Global actions">
+                <button class="btn btn-ghost" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo last action">Undo</button>
+                <button class="btn btn-ghost" id="redoBtn" title="Redo (Ctrl+Y)" aria-label="Redo last action">Redo</button>
+                <button class="btn btn-ghost" id="clearBtn" aria-label="Clear all resume sections">Clear All</button>
+                <button class="btn btn-ghost" id="commandPaletteBtn" aria-label="Open command palette (Ctrl+K)">Commands</button>
+                <button class="btn btn-secondary" id="templateBtn" aria-label="Browse resume templates">Templates</button>
+                <button class="btn btn-primary" id="exportPdfBtn" aria-label="Export resume to PDF">Export PDF</button>
+                <button class="btn btn-icon" id="themeToggleBtn" aria-label="Toggle light and dark theme" title="Toggle Theme">
+                    <span class="theme-label-light">Light</span>
+                    <span class="theme-label-dark">Dark</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <div class="workspace">
+
+        <aside class="sidebar" id="sidebar" aria-label="Resume section toolbox">
+            <div class="sidebar-inner">
+
+                <section class="panel" id="sectionsPanel">
+                    <h2 class="panel-title">Sections</h2>
+                    <p class="panel-hint">Drag into the canvas or click to add</p>
+                    <ul class="section-list" role="list">
+                        <li class="section-chip" draggable="true" data-section="header" role="listitem" tabindex="0" aria-label="Add Header section">
+                            <span class="chip-label">Header</span>
+                            <span class="chip-meta">Name, title, contact</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="experience" role="listitem" tabindex="0" aria-label="Add Work Experience section">
+                            <span class="chip-label">Experience</span>
+                            <span class="chip-meta">Jobs and roles</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="education" role="listitem" tabindex="0" aria-label="Add Education section">
+                            <span class="chip-label">Education</span>
+                            <span class="chip-meta">Degrees and courses</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="skills" role="listitem" tabindex="0" aria-label="Add Skills section">
+                            <span class="chip-label">Skills</span>
+                            <span class="chip-meta">Technical and soft skills</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="projects" role="listitem" tabindex="0" aria-label="Add Projects section">
+                            <span class="chip-label">Projects</span>
+                            <span class="chip-meta">Portfolio and work</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="certifications" role="listitem" tabindex="0" aria-label="Add Certifications section">
+                            <span class="chip-label">Certifications</span>
+                            <span class="chip-meta">Credentials and awards</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="languages" role="listitem" tabindex="0" aria-label="Add Languages section">
+                            <span class="chip-label">Languages</span>
+                            <span class="chip-meta">Spoken languages</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="summary" role="listitem" tabindex="0" aria-label="Add Summary section">
+                            <span class="chip-label">Summary</span>
+                            <span class="chip-meta">Professional overview</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="volunteering" role="listitem" tabindex="0" aria-label="Add Volunteering section">
+                            <span class="chip-label">Volunteering</span>
+                            <span class="chip-meta">Community work</span>
+                        </li>
+                        <li class="section-chip" draggable="true" data-section="publications" role="listitem" tabindex="0" aria-label="Add Publications section">
+                            <span class="chip-label">Publications</span>
+                            <span class="chip-meta">Research and writing</span>
+                        </li>
+                    </ul>
+                </section>
+
+                <section class="panel" id="stylePanel">
+                    <h2 class="panel-title">Style</h2>
+                    <div class="style-controls">
+                        <label class="style-label" for="fontFamilySelect">Font Family</label>
+                        <select class="style-select" id="fontFamilySelect" aria-label="Select resume font family">
+                            <option value="Inter">Inter</option>
+                            <option value="Outfit">Outfit</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="'Times New Roman'">Times New Roman</option>
+                            <option value="Arial">Arial</option>
+                        </select>
+
+                        <label class="style-label" for="fontSizeRange">Font Size: <span id="fontSizeValue">14</span>px</label>
+                        <input type="range" class="style-range" id="fontSizeRange" min="10" max="18" value="14" aria-label="Resume font size">
+
+                        <label class="style-label" for="accentColorPicker">Accent Color</label>
+                        <input type="color" class="style-color" id="accentColorPicker" value="#6366f1" aria-label="Resume accent color">
+
+                        <label class="style-label" for="lineHeightRange">Line Height: <span id="lineHeightValue">1.6</span></label>
+                        <input type="range" class="style-range" id="lineHeightRange" min="12" max="22" value="16" aria-label="Resume line height">
+
+                        <label class="style-label" for="pageMarginRange">Page Margin: <span id="pageMarginValue">32</span>px</label>
+                        <input type="range" class="style-range" id="pageMarginRange" min="16" max="64" value="32" aria-label="Resume page margin">
+                    </div>
+                </section>
+
+                <section class="panel" id="actionsPanel">
+                    <h2 class="panel-title">Actions</h2>
+                    <div class="action-list">
+                        <button class="btn btn-full btn-secondary" id="saveVersionBtn" aria-label="Save current resume as a version snapshot">Save Version</button>
+                        <button class="btn btn-full btn-ghost" id="versionHistoryBtn" aria-label="View and restore saved versions">Version History</button>
+                        <button class="btn btn-full btn-ghost" id="suggestionsBtn" aria-label="View AI-powered resume suggestions">Suggestions</button>
+                        <button class="btn btn-full btn-ghost" id="exportJsonBtn" aria-label="Export resume data as JSON file">Export JSON</button>
+                        <button class="btn btn-full btn-ghost" id="importJsonBtn" aria-label="Import resume data from JSON file">Import JSON</button>
+                        <input type="file" id="jsonFileInput" accept=".json" aria-label="JSON file input" style="display:none">
+                        <button class="btn btn-full btn-ghost" id="printBtn" aria-label="Print resume">Print</button>
+                    </div>
+                </section>
+
+                <section class="panel" id="completenessPanel">
+                    <h2 class="panel-title">Completeness</h2>
+                    <div class="completeness-ring-wrap">
+                        <svg class="completeness-ring" viewBox="0 0 80 80" aria-hidden="true">
+                            <circle class="ring-bg" cx="40" cy="40" r="34" />
+                            <circle class="ring-fill" id="ringFill" cx="40" cy="40" r="34" />
+                        </svg>
+                        <span class="completeness-pct" id="completenessPct">0%</span>
+                    </div>
+                    <ul class="completeness-checklist" id="completenessChecklist" aria-label="Section completeness checklist"></ul>
+                </section>
+
+            </div>
+        </aside>
+
+        <main class="canvas-area" aria-label="Resume canvas">
+            <div class="canvas-scroll">
+                <div class="resume-paper" id="resumePaper" aria-label="Resume document">
+                    <div class="drop-hint" id="dropHint" role="note" aria-live="polite">
+                        <div class="drop-hint-inner">
+                            <p class="drop-hint-title">Your resume starts here</p>
+                            <p class="drop-hint-sub">Drag a section from the left panel, or click any section chip to add it</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="word-count-bar" id="wordCountBar" aria-live="polite">
+                    <span id="wordCount">0 words</span>
+                    <span id="charCount">0 characters</span>
+                    <span id="sectionCount">0 sections</span>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <div class="command-palette-overlay" id="commandPaletteOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div class="command-palette" id="commandPalette">
+            <input type="text" class="command-input" id="commandInput" placeholder="Search commands..." aria-label="Search commands" autocomplete="off" spellcheck="false">
+            <ul class="command-list" id="commandList" role="listbox" aria-label="Command results"></ul>
+        </div>
+    </div>
+
+    <div class="panel-overlay" id="versionHistoryOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Version history">
+        <div class="overlay-panel">
+            <div class="overlay-header">
+                <h3 class="overlay-title">Version History</h3>
+                <button class="btn btn-icon overlay-close" id="closeVersionHistory" aria-label="Close version history">X</button>
+            </div>
+            <div class="version-list" id="versionList" role="list" aria-label="Saved versions"></div>
+        </div>
+    </div>
+
+    <div class="panel-overlay" id="suggestionsOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Resume suggestions">
+        <div class="overlay-panel">
+            <div class="overlay-header">
+                <h3 class="overlay-title">Resume Suggestions</h3>
+                <button class="btn btn-icon overlay-close" id="closeSuggestions" aria-label="Close suggestions">X</button>
+            </div>
+            <div class="suggestions-list" id="suggestionsList" role="list" aria-label="Improvement suggestions"></div>
+        </div>
+    </div>
+
+    <div class="panel-overlay" id="templateOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Resume templates">
+        <div class="overlay-panel overlay-panel-wide">
+            <div class="overlay-header">
+                <h3 class="overlay-title">Resume Templates</h3>
+                <button class="btn btn-icon overlay-close" id="closeTemplates" aria-label="Close templates">X</button>
+            </div>
+            <div class="template-grid" id="templateGrid" role="list" aria-label="Available templates"></div>
+        </div>
+    </div>
+
+    <div class="panel-overlay" id="clearConfirmOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Confirm clear">
+        <div class="overlay-panel overlay-panel-sm">
+            <div class="overlay-header">
+                <h3 class="overlay-title">Clear Resume</h3>
+            </div>
+            <p class="confirm-body">This will remove all sections. This action cannot be undone after confirming.</p>
+            <div class="confirm-actions">
+                <button class="btn btn-ghost" id="cancelClearBtn" aria-label="Cancel clear">Cancel</button>
+                <button class="btn btn-danger" id="confirmClearBtn" aria-label="Confirm clear all">Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer" aria-live="assertive" aria-atomic="true"></div>
+
+</body>
+</html>
