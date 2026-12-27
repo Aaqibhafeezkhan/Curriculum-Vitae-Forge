@@ -1,0 +1,67 @@
+name: Bug report
+description: Report a reproducible problem in Curriculum Vitae Forge.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. **Use synthetic résumé content only. Do not attach a real CV, contact details, exported JSON/PDF, or other personal data.**
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the app.
+        2. Add or edit a section using synthetic content.
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Section editing or drag and drop
+        - Templates or styles
+        - Undo and redo
+        - Auto-save or browser storage
+        - JSON import or export
+        - PDF export or printing
+        - Accessibility or keyboard use
+        - Responsive layout
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: e.g. Chrome 130 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Sanitized console errors or additional context
+      description: Remove personal data and any real résumé content before posting.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: This report uses synthetic content and contains no personal résumé data or exported files.
+          required: true

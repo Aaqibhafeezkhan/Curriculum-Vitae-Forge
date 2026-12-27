@@ -1,64 +1,58 @@
 # Curriculum Vitae Forge
 
-A modern, browser-based resume builder with a premium drag-and-drop interface, real-time style controls, PDF export, and persistent auto-save.
+A browser-based resume builder with drag-and-drop sections, real-time style controls, PDF export, and persistent auto-save.
 
 **Live Demo:** https://curriculum-vitae-forge.vercel.app/
 
----
-
-## Technology Choices
+## Technology choices
 
 | Technology | Choice | Rationale |
 |---|---|---|
-| Structure | HTML5 (semantic) | Zero build tooling, universal browser support, maximum portability |
-| Logic | Vanilla JavaScript (ES2022) | No framework overhead; the DOM manipulation surface is small enough that a framework adds complexity with no benefit |
-| Styling | Vanilla CSS with custom properties | Full design token system, runtime theming, zero dependencies |
-| PDF Export | html2pdf.js (CDN) | Battle-tested, no server required, high-fidelity output |
-| Fonts | Google Fonts (Inter, Outfit) | Premium typography without licensing cost |
-| Persistence | localStorage | Instant, offline-first, no backend required for a client-only tool |
+| Structure | HTML5 | Semantic markup with no application build step |
+| Logic | Vanilla JavaScript (ES2022) | No framework or application dependency tree |
+| Styling | Vanilla CSS with custom properties | Runtime theming and responsive layout |
+| PDF export | html2pdf.js (CDN) | Client-side PDF generation |
+| Fonts | Google Fonts (Inter, Outfit) | Optional remote typography |
+| Persistence | localStorage | Browser-local resume, settings, and version data |
 
-**Why no framework?** The original codebase was intentionally framework-free, the feature set does not require a virtual DOM, and the target audience benefits from a zero-install artifact they can open in any browser — including offline.
-
----
+The application is deliberately framework-free. Open `index.html` in a modern browser; no application package installation or build step is required.
 
 ## Features
 
-### Preserved from original
-- Drag-and-drop section toolbox
-- Inline contenteditable editing
-- Per-section toolbar (move up, move down, duplicate, delete)
-- Version history with restore
-- Command palette (Ctrl+K)
-- AI-powered text suggestions
-- PDF export via html2pdf.js
-- Light/dark theme toggle
-- Resume completion progress indicator
-- Toast notifications
+### Editing and document management
 
-### New in this version
-- **10 section types** — Header, Summary, Experience, Education, Skills, Projects, Certifications, Languages, Volunteering, Publications
-- **6 pre-built resume templates** — Minimal, Technical, Academic, Comprehensive, Creative, Entry Level
-- **Undo / Redo** — 50-step history stack (Ctrl+Z / Ctrl+Y)
-- **JSON Export / Import** — Full resume serialization and deserialization
-- **Print support** — Clean print stylesheet via Ctrl+Shift+P or Print button
-- **Style Panel** — Live controls for font family, font size (10–18px), accent color, line height, and page margin
-- **Auto-save** — Debounced localStorage persistence as you type
-- **Session restore** — Resume automatically reopens where you left off
-- **Completeness ring** — SVG donut chart tracking key sections present
-- **Word / character / section count** live bar
-- **Reorder sections by drag** — Within the canvas, sections themselves are reorderable by drag
-- **Template system** — One-click full resume scaffold
-- **Accessible markup** — Full ARIA roles, labels, and keyboard navigation throughout
-- **Responsive layout** — Works on tablets and mobile
-- **Premium design** — Glassmorphism header, CSS variable theming, micro-animations, smooth transitions
+- 10 section types: Header, Summary, Experience, Education, Skills, Projects, Certifications, Languages, Volunteering, and Publications.
+- Drag-and-drop section toolbox and section reordering.
+- Inline content editing and per-section move, duplicate, and delete actions.
+- Six templates: Minimal, Technical, Academic, Comprehensive, Creative, and Entry Level.
+- Undo and redo with a 50-step history stack.
+- JSON export and import.
+- Version history with restore.
+- Debounced auto-save and session restore using browser localStorage.
 
----
+### Presentation and export
+
+- Live controls for font family, font size, accent color, line height, and page margins.
+- Browser print stylesheet and print action.
+- PDF export through html2pdf.js.
+- Light and dark themes, responsive layout, progress indicator, and keyboard shortcuts.
+- Local rule-based suggestions for common résumé content gaps. Suggestions are calculated in the browser; the app does not call an AI service.
 
 ## Usage
 
-Open `index.html` in any modern browser. No build step, no server, no dependencies to install.
+Open `index.html` in a modern browser.
 
-### Keyboard Shortcuts
+For local HTTP testing, you can also run a static server from the repository root:
+
+~~~sh
+python -m http.server 8000
+~~~
+
+Then open http://localhost:8000.
+
+The editor itself is client-side. The HTML loads html2pdf.js from cdnjs and Google Fonts from Google Fonts; PDF generation and remote fonts therefore require a network connection. If those services are unavailable, the editor can still be used, with browser print available as an alternative export path.
+
+### Keyboard shortcuts
 
 | Keys | Action |
 |---|---|
@@ -71,20 +65,34 @@ Open `index.html` in any modern browser. No build step, no server, no dependenci
 | Escape | Close any open panel |
 | Enter / Space | Activate focused section chip |
 
----
+## Privacy and browser storage
 
-## Project Structure
+Resume section content, settings, and saved versions are stored in the current browser profile using `localStorage`. This storage is not encrypted by the application and is not synchronized to a server by the application. Anyone with access to the same browser profile and origin may be able to access the saved data. Clearing site data can remove it.
 
-```
+Use this tool only on a device and browser profile you control. Avoid entering information you would not want stored in that browser profile. JSON and PDF exports are files you download and manage yourself; check them before sharing.
+
+## Project structure
+
+~~~text
 index.html   — Application shell and semantic markup
-style.css    — Design system, custom properties, responsive rules, print styles
-script.js    — All application logic, state management, and DOM interactions
-README.md    — This file
-CHANGELOG.md — Feature history
-```
+style.css    — Design system, responsive rules, and print styles
+script.js    — Application logic, state management, and DOM interactions
+README.md    — Project documentation
+LICENSE      — MIT license
+CONTRIBUTING.md — Contributor setup and workflow
+SECURITY.md  — Vulnerability reporting and data-handling notes
+CODE_OF_CONDUCT.md — Community expectations
+.github/     — GitHub issue and pull request templates
+~~~
 
----
+## Browser support
 
-## Browser Support
+The project targets Chrome 90+, Firefox 88+, Safari 14+, and Edge 90+. It requires localStorage and CSS custom properties.
 
-Chrome 90+, Firefox 88+, Safari 14+, Edge 90+. Requires localStorage and CSS custom properties.
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the manual verification checklist and contribution workflow. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report suspected vulnerabilities privately using the instructions in [SECURITY.md](SECURITY.md).
+
+## License
+
+Distributed under the [MIT License](LICENSE).
