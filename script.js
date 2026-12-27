@@ -1055,12 +1055,25 @@ function triggerJSONImport() {
     if (input) input.click();
 }
 
+function validateImportedSections(sections) {
+    if (!Array.isArray(sections)) return false;
+    return sections.every(sec =>
+        sec && typeof sec === 'object' && !Array.isArray(sec)
+        && typeof sec.type === 'string' && sec.type.trim().length > 0
+        && typeof sec.html === 'string'
+    );
+}
+
 function importFromJSON(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
         try {
             const data = JSON.parse(e.target.result);
-            if (!data.sections || !Array.isArray(data.sections)) {
+            if (!data || typeof data !== 'object' || Array.isArray(data) || !validateImportedSections(data.sections)) {
+                showToast('Invalid JSON format. Expected a CV Forge export file.', 'error');
+                return;
+            }
+            if (data.settings !== undefined && (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings))) {
                 showToast('Invalid JSON format. Expected a CV Forge export file.', 'error');
                 return;
             }
