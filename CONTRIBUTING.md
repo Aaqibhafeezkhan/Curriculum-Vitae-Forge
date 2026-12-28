@@ -14,8 +14,9 @@ Thanks for helping improve Curriculum Vitae Forge. The application is a static H
 - `index.html` contains the application shell and markup.
 - `style.css` contains the design system, responsive layout, and print styles.
 - `script.js` contains editing, state, persistence, template, import/export, and rendering behavior.
+- `tests/` contains dependency-free Node built-in tests for pure helper functions.
 
-There is no package manifest, framework, application build step, or automated test suite in the current repository. Do not add npm commands or claim automated tests exist.
+There is no package manifest, framework, or application build step in the current repository. Do not add npm commands. Pure helpers can be tested with `node --test tests/`; behavior that needs a browser still requires manual checks.
 
 ## Run locally
 
@@ -33,7 +34,7 @@ The HTML loads html2pdf.js and Google Fonts from external CDNs. PDF export and r
 
 ## Manual verification
 
-There is no automated test command yet. For changes that affect the relevant behavior, perform and record the applicable checks:
+There is no automated browser test command. Pure helper tests run with `node --test tests/`. For changes that affect browser behavior, perform and record the applicable checks:
 
 - [ ] Open the app and confirm the editor loads without console errors.
 - [ ] Add, edit, move, duplicate, reorder, and delete sections.
@@ -41,6 +42,7 @@ There is no automated test command yet. For changes that affect the relevant beh
 - [ ] Apply each affected resume template and verify section content is preserved as expected.
 - [ ] Reload the page and verify auto-saved content, settings, and version history restore.
 - [ ] Export JSON, then import the exported file and confirm the resume content and settings.
+- [ ] Export plain text and use Copy Plain Text, then check headings, bullets, links, Unicode, and that placeholders and empty sections are omitted.
 - [ ] Export PDF with network access and inspect page breaks, text, links, and clipping.
 - [ ] Use browser print and check the print layout.
 - [ ] Test the affected flow at desktop and narrow/mobile viewport sizes.

@@ -35,6 +35,7 @@ The application is deliberately framework-free. Open `index.html` in a modern br
 - Live controls for font family, font size, accent color, line height, and page margins.
 - Browser print stylesheet and print action.
 - PDF export through html2pdf.js.
+- ATS-friendly plain-text export (`.txt` download) and copy to clipboard, generated from the current document without layout styling.
 - Light and dark themes, responsive layout, progress indicator, and keyboard shortcuts.
 - Local rule-based suggestions for common résumé content gaps. Suggestions are calculated in the browser; the app does not call an AI service.
 
@@ -77,6 +78,7 @@ Use this tool only on a device and browser profile you control. Avoid entering i
 index.html   — Application shell and semantic markup
 style.css    — Design system, responsive rules, and print styles
 script.js    — Application logic, state management, and DOM interactions
+tests/       — Node built-in tests for pure helper functions (no dependencies)
 README.md    — Project documentation
 LICENSE      — MIT license
 CONTRIBUTING.md — Contributor setup and workflow

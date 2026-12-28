@@ -142,6 +142,8 @@ const RESUME_TEMPLATES = [
 const COMMANDS = [
     { label: 'Export PDF', shortcut: 'Ctrl+P', action: 'exportPDF', group: 'Export' },
     { label: 'Export JSON', shortcut: '', action: 'exportJSON', group: 'Export' },
+    { label: 'Export Plain Text', shortcut: '', action: 'exportPlainText', group: 'Export' },
+    { label: 'Copy Plain Text', shortcut: '', action: 'copyPlainText', group: 'Export' },
     { label: 'Import JSON', shortcut: '', action: 'importJSON', group: 'Export' },
     { label: 'Print', shortcut: 'Ctrl+Shift+P', action: 'print', group: 'Export' },
     { label: 'Toggle Theme', shortcut: 'Ctrl+D', action: 'toggleTheme', group: 'View' },
@@ -683,6 +685,8 @@ function executeCommandByAction(action) {
     const actionMap = {
         exportPDF: exportToPDF,
         exportJSON: exportToJSON,
+        exportPlainText: exportPlainText,
+        copyPlainText: copyPlainText,
         importJSON: triggerJSONImport,
         print: () => window.print(),
         toggleTheme: toggleTheme,
@@ -982,12 +986,16 @@ function applyTheme(theme) {
 function setupExport() {
     const exportBtn = document.getElementById('exportPdfBtn');
     const exportJsonBtn = document.getElementById('exportJsonBtn');
+    const exportTextBtn = document.getElementById('exportTextBtn');
+    const copyTextBtn = document.getElementById('copyTextBtn');
     const importJsonBtn = document.getElementById('importJsonBtn');
     const jsonInput = document.getElementById('jsonFileInput');
     const printBtn = document.getElementById('printBtn');
 
     if (exportBtn) exportBtn.addEventListener('click', exportToPDF);
     if (exportJsonBtn) exportJsonBtn.addEventListener('click', exportToJSON);
+    if (exportTextBtn) exportTextBtn.addEventListener('click', exportPlainText);
+    if (copyTextBtn) copyTextBtn.addEventListener('click', copyPlainText);
     if (importJsonBtn) importJsonBtn.addEventListener('click', triggerJSONImport);
     if (printBtn) printBtn.addEventListener('click', () => window.print());
 
@@ -1048,6 +1056,328 @@ function exportToJSON() {
     a.click();
     URL.revokeObjectURL(url);
     showToast('JSON exported successfully', 'success');
+}
+
+const PLAIN_TEXT_SECTION_TITLES = {
+    header: '',
+    summary: 'Professional Summary',
+    experience: 'Work Experience',
+    education: 'Education',
+    skills: 'Skills',
+    projects: 'Projects',
+    certifications: 'Certifications',
+    languages: 'Languages',
+    volunteering: 'Volunteering',
+    publications: 'Publications',
+};
+
+const HTML_VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+const HTML_BLOCK_TAGS = new Set([
+    'address', 'article', 'aside', 'blockquote', 'dd', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure',
+    'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre',
+    'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+]);
+const HTML_SKIP_TAGS = new Set([
+    'button', 'canvas', 'head', 'iframe', 'input', 'noscript', 'object', 'option', 'script', 'select', 'style',
+    'svg', 'template', 'textarea', 'title',
+]);
+const HTML_NAMED_ENTITIES = {
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ',
+    ndash: '\u2013', mdash: '\u2014', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d',
+    hellip: '\u2026', bull: '\u2022', middot: '\u00b7', copy: '\u00a9', reg: '\u00ae', trade: '\u2122',
+    deg: '\u00b0', euro: '\u20ac', pound: '\u00a3', yen: '\u00a5', cent: '\u00a2', sect: '\u00a7', para: '\u00b6',
+    times: '\u00d7', divide: '\u00f7', shy: '',
+    aacute: '\u00e1', agrave: '\u00e0', acirc: '\u00e2', auml: '\u00e4', aring: '\u00e5', aelig: '\u00e6', ccedil: '\u00e7',
+    eacute: '\u00e9', egrave: '\u00e8', ecirc: '\u00ea', euml: '\u00eb', iacute: '\u00ed', igrave: '\u00ec', icirc: '\u00ee',
+    iuml: '\u00ef', ntilde: '\u00f1', oacute: '\u00f3', ograve: '\u00f2', ocirc: '\u00f4', ouml: '\u00f6', otilde: '\u00f5',
+    oslash: '\u00f8', uacute: '\u00fa', ugrave: '\u00f9', ucirc: '\u00fb', uuml: '\u00fc', yacute: '\u00fd', yuml: '\u00ff',
+    szlig: '\u00df',
+};
+
+function decodeHtmlEntities(text) {
+    return String(text).replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]*);/g, (match, entity) => {
+        if (entity[0] === '#') {
+            const hex = entity[1] === 'x' || entity[1] === 'X';
+            const code = parseInt(hex ? entity.slice(2) : entity.slice(1), hex ? 16 : 10);
+            if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return match;
+            try {
+                return String.fromCodePoint(code);
+            } catch (_) {
+                return match;
+            }
+        }
+        const named = HTML_NAMED_ENTITIES[entity.toLowerCase()];
+        return named !== undefined ? named : match;
+    });
+}
+
+function parseHtmlAttributes(source) {
+    const attrs = {};
+    const pattern = /([^\s=/"'>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let match;
+    while ((match = pattern.exec(source))) {
+        const name = match[1].toLowerCase();
+        const raw = match[2] !== undefined ? match[2]
+            : match[3] !== undefined ? match[3]
+                : match[4] !== undefined ? match[4] : '';
+        attrs[name] = raw;
+    }
+    return attrs;
+}
+
+function plainLinkText(label, href) {
+    const cleanLabel = label.replace(/\s+/g, ' ').trim();
+    if (!href) return cleanLabel;
+    const isContact = /^(mailto|tel):/i.test(href);
+    const destination = isContact ? href.replace(/^(mailto|tel):/i, '').trim() : href;
+    if (!cleanLabel) return destination;
+    if (/^mailto:/i.test(href) && cleanLabel.toLowerCase() === destination.toLowerCase()) return cleanLabel;
+    if (/^tel:/i.test(href)) {
+        const digits = value => value.replace(/[^\d+]/g, '');
+        if (digits(cleanLabel) === digits(destination)) return cleanLabel;
+    }
+    const comparable = value => value
+        .replace(/^https?:\/\//i, '')
+        .replace(/^www\./i, '')
+        .replace(/\/+$/, '')
+        .toLowerCase();
+    if (cleanLabel === href || comparable(cleanLabel) === comparable(destination)) return cleanLabel;
+    return `${cleanLabel} (${destination})`;
+}
+
+// Convert the editor HTML of one section into plain lines. Blocks keep their
+// document order; bullets become "- " items, headings become plain lines, and
+// contenteditable placeholders, toolbars and other editor controls are dropped.
+function plainTextBlocksFromHtml(html) {
+    const source = String(html == null ? '' : html);
+    const tokens = [];
+    const tagPattern = /<!--[\s\S]*?-->|<\/?([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+    let cursor = 0;
+    let match;
+    while ((match = tagPattern.exec(source))) {
+        if (match.index > cursor) tokens.push({ kind: 'text', value: source.slice(cursor, match.index) });
+        cursor = tagPattern.lastIndex;
+        if (match[0].startsWith('<!--')) continue;
+        const name = match[1].toLowerCase();
+        const closing = match[0].startsWith('</');
+        const selfClosing = !closing && (match[0].endsWith('/>') || HTML_VOID_TAGS.has(name));
+        tokens.push({
+            kind: closing ? 'close' : 'open',
+            name,
+            attrs: closing ? {} : parseHtmlAttributes(match[2] || ''),
+            selfClosing,
+        });
+    }
+    if (cursor < source.length) tokens.push({ kind: 'text', value: source.slice(cursor) });
+
+    const lines = [];
+    let buffers = [{ text: '' }];
+    const blockStack = [];
+    const skipStack = [];
+    let preDepth = 0;
+
+    const appendText = (value) => {
+        buffers[buffers.length - 1].text += value;
+    };
+    const collapse = (value) => value
+        .split('\n')
+        .map(line => line.replace(/[ \t\u00a0]+/g, ' ').trim())
+        .filter(line => line.length > 0)
+        .join('\n');
+    const flushLines = (tag, placeholder) => {
+        const text = collapse(buffers[0].text);
+        buffers = [{ text: '' }];
+        if (!text) return;
+        if (placeholder !== null && placeholder !== undefined) {
+            const expected = collapse(decodeHtmlEntities(placeholder));
+            if (text === expected) return;
+        }
+        const kind = tag === 'h1' ? 'h1'
+            : tag === 'h2' ? 'h2'
+                : (tag === 'h3' || tag === 'h4' || tag === 'h5' || tag === 'h6') ? 'h3'
+                    : tag === 'li' ? 'li' : 'p';
+        text.split('\n').forEach((line, index) => {
+            if (kind === 'li') lines.push({ kind: index === 0 ? 'li' : 'li-cont', text: line });
+            else lines.push({ kind, text: line });
+        });
+    };
+    const flushPending = () => {
+        const frame = blockStack.length ? blockStack[blockStack.length - 1] : null;
+        flushLines(frame ? frame.tag : 'p', frame ? frame.placeholder : null);
+    };
+
+    tokens.forEach(token => {
+        if (token.kind === 'text') {
+            if (skipStack.length > 0) return;
+            const decoded = decodeHtmlEntities(token.value);
+            appendText(preDepth > 0 ? decoded.replace(/\r\n?/g, '\n') : decoded.replace(/\s*\r?\n\s*/g, ' '));
+            return;
+        }
+        const { name, attrs } = token;
+        if (token.kind === 'open') {
+            if (!token.selfClosing) {
+                const className = (attrs.class || '');
+                const hidden = HTML_SKIP_TAGS.has(name)
+                    || attrs.contenteditable === 'false'
+                    || (attrs['aria-hidden'] === 'true' && !HTML_BLOCK_TAGS.has(name))
+                    || /\b(section-toolbar|no-export)\b/.test(className);
+                if (hidden || skipStack.length > 0) {
+                    skipStack.push(name);
+                    return;
+                }
+            }
+            if (skipStack.length > 0) return;
+            if (name === 'br') {
+                appendText('\n');
+                return;
+            }
+            if (name === 'a') {
+                if (!token.selfClosing) buffers.push({ text: '', href: decodeHtmlEntities(attrs.href || '').trim() });
+                return;
+            }
+            if (name === 'pre') preDepth += 1;
+            if (HTML_BLOCK_TAGS.has(name)) {
+                flushPending();
+                if (!token.selfClosing) {
+                    blockStack.push({
+                        tag: name,
+                        placeholder: Object.prototype.hasOwnProperty.call(attrs, 'data-placeholder') ? attrs['data-placeholder'] : null,
+                    });
+                }
+            }
+            return;
+        }
+        // Closing tag
+        if (skipStack.length > 0) {
+            skipStack.pop();
+            return;
+        }
+        if (name === 'a') {
+            if (buffers.length > 1) {
+                const frame = buffers.pop();
+                appendText(plainLinkText(frame.text, frame.href));
+            }
+            return;
+        }
+        if (name === 'pre' && preDepth > 0) preDepth -= 1;
+        if (HTML_BLOCK_TAGS.has(name)) {
+            for (let index = blockStack.length - 1; index >= 0; index--) {
+                if (blockStack[index].tag === name) {
+                    const frame = blockStack[index];
+                    flushLines(name, frame.placeholder);
+                    blockStack.length = index;
+                    break;
+                }
+            }
+        }
+    });
+    flushPending();
+    return lines;
+}
+
+function formatPlainLines(lines) {
+    return lines.map(line => {
+        if (line.kind === 'li') return `- ${line.text}`;
+        if (line.kind === 'li-cont') return `  ${line.text}`;
+        return line.text;
+    });
+}
+
+// Build an ATS-friendly plain-text resume from the editor's sections. Section
+// order is preserved, headings and bullets stay readable, empty sections are
+// omitted, and layout styling is ignored.
+function plainTextFromSections(sections) {
+    const blocks = [];
+    (Array.isArray(sections) ? sections : []).forEach(section => {
+        if (!section || typeof section !== 'object') return;
+        const type = typeof section.type === 'string' ? section.type.trim().toLowerCase() : '';
+        const lines = plainTextBlocksFromHtml(section.html);
+        if (!lines.length) return;
+        if (type === 'header') {
+            blocks.push(formatPlainLines(lines).join('\n'));
+            return;
+        }
+        let heading = null;
+        const body = [];
+        lines.forEach((line, index) => {
+            if (index === 0 && (line.kind === 'h2' || line.kind === 'h1')) heading = line.text;
+            else body.push(line);
+        });
+        // A heading without any body content is an empty section.
+        if (!body.length) return;
+        const title = heading || PLAIN_TEXT_SECTION_TITLES[type] || '';
+        const rendered = title ? [title, ...formatPlainLines(body)] : formatPlainLines(body);
+        blocks.push(rendered.join('\n'));
+    });
+    return blocks.join('\n\n');
+}
+
+function buildPlainTextResume() {
+    const paper = getResumePaper();
+    if (!paper) return '';
+    const sections = Array.from(paper.querySelectorAll('.resume-section[data-section]')).map(el => ({
+        type: el.dataset.section,
+        html: el.innerHTML,
+    }));
+    return plainTextFromSections(sections);
+}
+
+function exportPlainText() {
+    const text = buildPlainTextResume();
+    if (!text) {
+        showToast('Nothing to export yet. Add resume content first.', 'error');
+        return;
+    }
+    try {
+        const blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `resume-${new Date().toISOString().slice(0, 10)}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Plain text exported successfully', 'success');
+    } catch (_) {
+        showToast('Plain text export failed. Please try again.', 'error');
+    }
+}
+
+function fallbackCopyPlainText(text) {
+    try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+        area.remove();
+        return Boolean(copied);
+    } catch (_) {
+        return false;
+    }
+}
+
+async function copyPlainText() {
+    const text = buildPlainTextResume();
+    if (!text) {
+        showToast('Nothing to copy yet. Add resume content first.', 'error');
+        return;
+    }
+    let copied = false;
+    try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+        }
+    } catch (_) {
+        copied = false;
+    }
+    if (!copied) copied = fallbackCopyPlainText(text);
+    if (copied) showToast('Plain text copied to clipboard', 'success');
+    else showToast('Could not copy automatically. Use Export Plain Text instead.', 'error');
 }
 
 function triggerJSONImport() {
@@ -1506,6 +1836,14 @@ function init() {
 
     document.getElementById('undoBtn').disabled = true;
     document.getElementById('redoBtn').disabled = true;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        decodeHtmlEntities,
+        plainTextBlocksFromHtml,
+        plainTextFromSections,
+    };
 }
 
 document.addEventListener('DOMContentLoaded', init);
