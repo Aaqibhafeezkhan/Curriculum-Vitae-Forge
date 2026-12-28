@@ -110,6 +110,16 @@ test('includes useful link destinations and leaves plain URLs untouched', () => 
   ));
 });
 
+test('preserves bullets when list items contain nested blocks and nested lists', () => {
+  const html = '<ul><li><p>Led the migration</p></li><li><p>Owned reliability</p><ul><li><p>Added recovery tests</p></li></ul></li></ul>';
+  assert.equal(plainTextFromSections([section('experience', html)]), lines(
+    'Experience',
+    '- Led the migration',
+    '- Owned reliability',
+    '- Added recovery tests',
+  ));
+});
+
 test('omits placeholders, editor controls, empty sections and whitespace-only content', () => {
   assert.equal(plainTextFromSections([]), '');
   assert.equal(plainTextFromSections(null), '');
@@ -189,4 +199,5 @@ test('plain-text export and copy actions are wired in the editor', () => {
   assert.match(script, /copyPlainText: copyPlainText/);
   assert.match(script, /showToast\('Plain text exported successfully', 'success'\)/);
   assert.match(script, /showToast\('Plain text copied to clipboard', 'success'\)/);
+  assert.match(script, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
 });

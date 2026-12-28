@@ -1264,7 +1264,8 @@ function plainTextBlocksFromHtml(html) {
             for (let index = blockStack.length - 1; index >= 0; index--) {
                 if (blockStack[index].tag === name) {
                     const frame = blockStack[index];
-                    flushLines(name, frame.placeholder);
+                    const insideListItem = blockStack.slice(0, index + 1).some((item) => item.tag === 'li');
+                    flushLines(insideListItem ? 'li' : name, frame.placeholder);
                     blockStack.length = index;
                     break;
                 }
@@ -1335,7 +1336,7 @@ function exportPlainText() {
         a.href = url;
         a.download = `resume-${new Date().toISOString().slice(0, 10)}.txt`;
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToast('Plain text exported successfully', 'success');
     } catch (_) {
         showToast('Plain text export failed. Please try again.', 'error');
