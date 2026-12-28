@@ -1148,6 +1148,30 @@ function openClearConfirm() {
     toggleOverlay('clearConfirmOverlay');
 }
 
+const panelOverlayOpeners = new Map();
+const panelOverlayTemporaryTabStops = new Map();
+const PANEL_OVERLAY_FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+
+function getPanelOverlayFocusableElements(overlay) {
+    return Array.from(overlay.querySelectorAll(PANEL_OVERLAY_FOCUSABLE_SELECTOR))
+        .filter(element => !element.disabled && element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0);
+}
+
+function focusPanelOverlay(overlay) {
+    const focusable = getPanelOverlayFocusableElements(overlay);
+    if (focusable.length) {
+        focusable[0].focus();
+        return;
+    }
+
+    const target = overlay.querySelector('.overlay-panel') || overlay;
+    if (!target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1');
+        panelOverlayTemporaryTabStops.set(overlay.id, target);
+    }
+    target.focus();
+}
+
 function setupOverlayCloseButtons() {
     const closeTemplates = document.getElementById('closeTemplates');
     const closeSuggestions = document.getElementById('closeSuggestions');
@@ -1162,8 +1186,32 @@ function setupOverlayCloseButtons() {
     });
 
     document.addEventListener('keydown', (e) => {
+        const activeOverlays = Array.from(document.querySelectorAll('.panel-overlay.active'));
+        const overlay = activeOverlays[activeOverlays.length - 1];
+        if (!overlay) return;
+
         if (e.key === 'Escape') {
-            document.querySelectorAll('.panel-overlay.active').forEach(o => closeOverlay(o.id));
+            e.preventDefault();
+            closeOverlay(overlay.id);
+            return;
+        }
+
+        if (e.key !== 'Tab') return;
+        const focusable = getPanelOverlayFocusableElements(overlay);
+        if (!focusable.length) {
+            e.preventDefault();
+            focusPanelOverlay(overlay);
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+            e.preventDefault();
+            first.focus();
         }
     });
 }
@@ -1175,8 +1223,16 @@ function toggleOverlay(id) {
     if (isActive) {
         closeOverlay(id);
     } else {
+        const activeElement = document.activeElement;
+        const opener = activeElement?.closest?.('#commandPaletteOverlay')
+            ? document.getElementById('commandPaletteBtn') || activeElement
+            : activeElement;
+        panelOverlayOpeners.set(id, opener);
         el.classList.add('active');
         el.setAttribute('aria-hidden', 'false');
+        requestAnimationFrame(() => {
+            if (el.classList.contains('active')) focusPanelOverlay(el);
+        });
     }
 }
 
@@ -1185,6 +1241,16 @@ function closeOverlay(id) {
     if (!el) return;
     el.classList.remove('active');
     el.setAttribute('aria-hidden', 'true');
+
+    const temporaryTabStop = panelOverlayTemporaryTabStops.get(id);
+    if (temporaryTabStop) {
+        temporaryTabStop.removeAttribute('tabindex');
+        panelOverlayTemporaryTabStops.delete(id);
+    }
+
+    const opener = panelOverlayOpeners.get(id);
+    panelOverlayOpeners.delete(id);
+    if (opener?.isConnected && opener.getClientRects().length > 0) opener.focus();
 }
 
 function setupSuggestionsBtn() {
