@@ -260,12 +260,56 @@ function loadPersistedState() {
     } catch (_) {}
 }
 
+function getSectionsForPersistence() {
+    const paper = getResumePaper();
+    if (!paper) return state.sections;
+    return Array.from(paper.querySelectorAll('.resume-section[data-section]')).map(section => ({
+        type: section.dataset.section,
+        html: section.innerHTML,
+    }));
+}
+
+function writeStorageEntries(storage, entries) {
+    const failedKeys = [];
+    for (const [key, value] of entries) {
+        try {
+            storage.setItem(key, JSON.stringify(value));
+        } catch (_) {
+            failedKeys.push(key);
+        }
+    }
+    return failedKeys;
+}
+
+function updateSaveStatus(status, message) {
+    const element = document.getElementById('saveStatus');
+    if (!element || (element.dataset.state === status && element.textContent === message)) return;
+    element.dataset.state = status;
+    element.textContent = message;
+}
+
 function persistState() {
+    const sections = getSectionsForPersistence();
+    state.sections = sections;
+
+    let storage = null;
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ sections: state.sections }));
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
-        localStorage.setItem(VERSIONS_KEY, JSON.stringify(state.versions));
+        storage = localStorage;
     } catch (_) {}
+
+    const failedKeys = writeStorageEntries(storage, [
+        [STORAGE_KEY, { sections }],
+        [SETTINGS_KEY, state.settings],
+        [VERSIONS_KEY, state.versions],
+    ]);
+
+    if (failedKeys.length === 0) {
+        updateSaveStatus('saved', 'Saved');
+        return true;
+    }
+
+    updateSaveStatus('error', 'Not saved — keep this tab open');
+    return false;
 }
 
 function getResumePaper() {
@@ -276,37 +320,111 @@ function getDropHint() {
     return document.getElementById('dropHint');
 }
 
+let textEditGroupTarget = null;
+let textEditGroupTimer = null;
+
+function finishTextEditGroup() {
+    if (textEditGroupTimer !== null) clearTimeout(textEditGroupTimer);
+    textEditGroupTimer = null;
+    textEditGroupTarget = null;
+}
+
+function getSelectionPoint(root, node, offset) {
+    if (!node || !root.contains(node)) return null;
+    const path = [];
+    let current = node;
+    while (current !== root) {
+        const parent = current.parentNode;
+        if (!parent) return null;
+        path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+        current = parent;
+    }
+    return { path, offset };
+}
+
+function captureEditorSelection(root) {
+    if (typeof window === 'undefined' || typeof window.getSelection !== 'function') return null;
+    const selection = window.getSelection();
+    if (!selection || !selection.anchorNode || !selection.focusNode) return null;
+    const anchor = getSelectionPoint(root, selection.anchorNode, selection.anchorOffset);
+    const focus = getSelectionPoint(root, selection.focusNode, selection.focusOffset);
+    return anchor && focus ? { anchor, focus } : null;
+}
+
+function resolveSelectionPoint(root, point) {
+    if (!point || !Array.isArray(point.path)) return null;
+    let node = root;
+    for (const index of point.path) {
+        node = node.childNodes[index];
+        if (!node) return null;
+    }
+    const limit = node.nodeType === 3 ? node.textContent.length : node.childNodes.length;
+    return { node, offset: Math.max(0, Math.min(point.offset, limit)) };
+}
+
+function restoreEditorSelection(root, savedSelection) {
+    if (!savedSelection || typeof window === 'undefined' || typeof window.getSelection !== 'function') return;
+    const anchor = resolveSelectionPoint(root, savedSelection.anchor);
+    const focus = resolveSelectionPoint(root, savedSelection.focus);
+    const selection = window.getSelection();
+    if (!anchor || !focus || !selection) return;
+    try {
+        if (typeof selection.setBaseAndExtent === 'function') {
+            selection.setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset);
+            return;
+        }
+        const range = document.createRange();
+        range.setStart(anchor.node, anchor.offset);
+        range.setEnd(focus.node, focus.offset);
+        selection.removeAllRanges();
+        selection.addRange(range);
+    } catch (_) {}
+}
+
+function createEditorSnapshot(paper) {
+    return {
+        html: paper.innerHTML,
+        selection: captureEditorSelection(paper),
+    };
+}
+
+function restoreEditorSnapshot(paper, snapshot) {
+    paper.innerHTML = snapshot.html;
+    restoreToolbars();
+    restoreEditorSelection(paper, snapshot.selection);
+    updateAll();
+}
+
 function snapshotForUndo() {
+    finishTextEditGroup();
     const paper = getResumePaper();
-    state.undoStack.push(paper.innerHTML);
+    state.undoStack.push(createEditorSnapshot(paper));
     if (state.undoStack.length > 50) state.undoStack.shift();
     state.redoStack = [];
     updateUndoRedoButtons();
 }
 
 function undo() {
+    finishTextEditGroup();
     if (state.undoStack.length === 0) {
         showToast('Nothing to undo');
         return;
     }
     const paper = getResumePaper();
-    state.redoStack.push(paper.innerHTML);
-    paper.innerHTML = state.undoStack.pop();
-    restoreToolbars();
-    updateAll();
+    state.redoStack.push(createEditorSnapshot(paper));
+    restoreEditorSnapshot(paper, state.undoStack.pop());
     showToast('Undone');
 }
 
 function redo() {
+    finishTextEditGroup();
     if (state.redoStack.length === 0) {
         showToast('Nothing to redo');
         return;
     }
     const paper = getResumePaper();
-    state.undoStack.push(paper.innerHTML);
-    paper.innerHTML = state.redoStack.pop();
-    restoreToolbars();
-    updateAll();
+    state.undoStack.push(createEditorSnapshot(paper));
+    restoreEditorSnapshot(paper, state.redoStack.pop());
     showToast('Redone');
 }
 
@@ -1612,6 +1730,32 @@ function setupUndoRedo() {
     updateUndoRedoButtons();
 }
 
+function setupTextEditHistory() {
+    const paper = getResumePaper();
+
+    paper.addEventListener('beforeinput', event => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[contenteditable="true"]')
+            : null;
+        if (!target || !paper.contains(target)) return;
+        if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') return;
+        if (textEditGroupTarget === target) return;
+
+        finishTextEditGroup();
+        snapshotForUndo();
+        textEditGroupTarget = target;
+    });
+
+    paper.addEventListener('input', event => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[contenteditable="true"]')
+            : null;
+        if (!target || target !== textEditGroupTarget) return;
+        if (textEditGroupTimer !== null) clearTimeout(textEditGroupTimer);
+        textEditGroupTimer = setTimeout(finishTextEditGroup, 750);
+    });
+}
+
 function setupMutationObserver() {
     const paper = getResumePaper();
     const observer = new MutationObserver(() => {
@@ -1624,6 +1768,7 @@ function setupMutationObserver() {
 let autoSaveTimer = null;
 function scheduleAutoSave() {
     clearTimeout(autoSaveTimer);
+    updateSaveStatus('pending', 'Unsaved changes');
     autoSaveTimer = setTimeout(() => {
         persistState();
     }, 1500);
@@ -1776,21 +1921,6 @@ function tryRestoreLastSession() {
     } catch (_) {}
 }
 
-function persistSectionsOnChange() {
-    const paper = getResumePaper();
-    const observer = new MutationObserver(() => {
-        const sections = Array.from(paper.querySelectorAll('.resume-section[data-section]')).map(el => ({
-            type: el.dataset.section,
-            html: el.innerHTML,
-        }));
-        try {
-            const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, sections }));
-        } catch (_) {}
-    });
-    observer.observe(paper, { childList: true, subtree: true, characterData: true });
-}
-
 function escapeHTML(str) {
     return String(str)
         .replace(/&/g, '&amp;')
@@ -1826,6 +1956,7 @@ function init() {
     setupSuggestionsBtn();
     setupTemplateBtn();
     setupUndoRedo();
+    setupTextEditHistory();
 
     tryRestoreLastSession();
     updateDropHint();
@@ -1833,7 +1964,6 @@ function init() {
     renderVersionList();
 
     setupMutationObserver();
-    persistSectionsOnChange();
 
     document.getElementById('undoBtn').disabled = true;
     document.getElementById('redoBtn').disabled = true;
@@ -1844,7 +1974,8 @@ if (typeof module !== 'undefined' && module.exports) {
         decodeHtmlEntities,
         plainTextBlocksFromHtml,
         plainTextFromSections,
+        writeStorageEntries,
     };
 }
 
-document.addEventListener('DOMContentLoaded', init);
+if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', init);

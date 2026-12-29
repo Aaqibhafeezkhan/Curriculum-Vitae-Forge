@@ -168,6 +168,23 @@ body {
     gap: 0.5rem;
 }
 
+.save-status {
+    margin-left: 0.25rem;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.save-status[data-state="pending"] {
+    color: var(--accent);
+}
+
+.save-status[data-state="error"] {
+    color: #dc2626;
+}
+
 .btn {
     display: inline-flex;
     align-items: center;
