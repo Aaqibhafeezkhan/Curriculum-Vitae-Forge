@@ -25,10 +25,10 @@ The application is deliberately framework-free. Open `index.html` in a modern br
 - Drag-and-drop section toolbox and section reordering.
 - Inline content editing and per-section move, duplicate, and delete actions.
 - Six templates: Minimal, Technical, Academic, Comprehensive, Creative, and Entry Level.
-- Undo and redo with a 50-step history stack.
+- Undo and redo with a 50-step history stack, including grouped inline text edits.
 - JSON export and import.
 - Version history with restore.
-- Debounced auto-save and session restore using browser localStorage.
+- Debounced auto-save with a visible save status and session restore using browser localStorage.
 
 ### Presentation and export
 
