@@ -1504,39 +1504,168 @@ function triggerJSONImport() {
     if (input) input.click();
 }
 
+const MAX_IMPORT_FILE_SIZE = 2 * 1024 * 1024;
+const MAX_IMPORTED_SECTION_COUNT = 50;
+const MAX_IMPORTED_SECTION_HTML_LENGTH = 250_000;
+const IMPORTED_ALLOWED_TAGS = new Set([
+    'div', 'p', 'h1', 'h2', 'h3', 'h4', 'span', 'strong', 'b', 'em', 'i', 'u',
+    'ul', 'ol', 'li', 'a', 'br', 'hr', 'blockquote', 'code', 'pre', 'small', 'sup', 'sub',
+]);
+const IMPORTED_DANGEROUS_TAGS = new Set([
+    'script', 'style', 'iframe', 'object', 'embed', 'applet', 'form', 'input', 'button',
+    'select', 'option', 'textarea', 'link', 'meta', 'base', 'svg', 'math', 'video',
+    'audio', 'source', 'img', 'picture', 'canvas', 'template', 'noscript',
+]);
+const IMPORTED_ALLOWED_CLASSES = new Set([
+    'experience-item', 'project-item', 'cert-item', 'pub-item',
+]);
+
 function validateImportedSections(sections) {
-    if (!Array.isArray(sections)) return false;
+    if (!Array.isArray(sections) || sections.length > MAX_IMPORTED_SECTION_COUNT) return false;
+    const supportedTypes = new Set(Object.keys(SECTION_TEMPLATES));
     return sections.every(sec =>
         sec && typeof sec === 'object' && !Array.isArray(sec)
-        && typeof sec.type === 'string' && sec.type.trim().length > 0
-        && typeof sec.html === 'string'
+        && typeof sec.type === 'string' && supportedTypes.has(sec.type)
+        && typeof sec.html === 'string' && sec.html.length <= MAX_IMPORTED_SECTION_HTML_LENGTH
     );
 }
 
+function validateImportedSettings(settings) {
+    if (settings === undefined) return true;
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return false;
+    const allowedKeys = new Set(Object.keys(DEFAULT_SETTINGS));
+    if (Object.keys(settings).some(key => !allowedKeys.has(key))) return false;
+    if (settings.theme !== undefined && !['light', 'dark'].includes(settings.theme)) return false;
+    if (settings.fontFamily !== undefined && (
+        typeof settings.fontFamily !== 'string' ||
+        !/^[a-zA-Z0-9 ,'-]{1,80}$/.test(settings.fontFamily)
+    )) return false;
+    if (settings.fontSize !== undefined && (
+        typeof settings.fontSize !== 'number' || !Number.isFinite(settings.fontSize) ||
+        settings.fontSize < 10 || settings.fontSize > 32
+    )) return false;
+    if (settings.lineHeight !== undefined && (
+        typeof settings.lineHeight !== 'number' || !Number.isFinite(settings.lineHeight) ||
+        settings.lineHeight < 1 || settings.lineHeight > 2.5
+    )) return false;
+    if (settings.pageMargin !== undefined && (
+        typeof settings.pageMargin !== 'number' || !Number.isFinite(settings.pageMargin) ||
+        settings.pageMargin < 0 || settings.pageMargin > 100
+    )) return false;
+    if (settings.accentColor !== undefined && (
+        typeof settings.accentColor !== 'string' || !/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{4}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8})$/.test(settings.accentColor)
+    )) return false;
+    return true;
+}
+
+function isSafeImportedHref(value) {
+    if (typeof value !== 'string' || !value.trim()) return false;
+    if (value.trim().startsWith('#')) return true;
+    try {
+        const base = typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://cvforge.invalid';
+        const url = new URL(value.trim(), base);
+        return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol);
+    } catch (_) {
+        return false;
+    }
+}
+
+function sanitizeImportedNode(node) {
+    if (node.nodeType === 3) return document.createTextNode(node.textContent || '');
+    if (node.nodeType !== 1) return null;
+
+    const tag = String(node.tagName || '').toLowerCase();
+    if (IMPORTED_DANGEROUS_TAGS.has(tag)) return null;
+
+    if (!IMPORTED_ALLOWED_TAGS.has(tag)) {
+        const unwrapped = document.createDocumentFragment();
+        Array.from(node.childNodes || []).forEach(child => {
+            const cleanChild = sanitizeImportedNode(child);
+            if (cleanChild) unwrapped.appendChild(cleanChild);
+        });
+        return unwrapped;
+    }
+
+    const clean = document.createElement(tag);
+    if (tag === 'a') {
+        const href = node.getAttribute('href');
+        if (isSafeImportedHref(href)) {
+            clean.setAttribute('href', href.trim());
+            clean.setAttribute('rel', 'noopener noreferrer');
+        }
+    }
+
+    if (node.getAttribute('contenteditable') === 'true') {
+        clean.setAttribute('contenteditable', 'true');
+    }
+    const placeholder = node.getAttribute('data-placeholder');
+    if (typeof placeholder === 'string' && placeholder.length <= 200) {
+        clean.setAttribute('data-placeholder', placeholder);
+    }
+    const classes = String(node.getAttribute('class') || '')
+        .split(/\s+/)
+        .filter(className => IMPORTED_ALLOWED_CLASSES.has(className));
+    if (classes.length) clean.setAttribute('class', classes.join(' '));
+
+    Array.from(node.childNodes || []).forEach(child => {
+        const cleanChild = sanitizeImportedNode(child);
+        if (cleanChild) clean.appendChild(cleanChild);
+    });
+    return clean;
+}
+
+function sanitizeImportedHtml(html) {
+    if (typeof html !== 'string') throw new TypeError('Imported section HTML must be a string.');
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const fragment = document.createDocumentFragment();
+    Array.from(template.content.childNodes).forEach(node => {
+        const cleanNode = sanitizeImportedNode(node);
+        if (cleanNode) fragment.appendChild(cleanNode);
+    });
+    return fragment;
+}
+
 function importFromJSON(file) {
+    if (!file || (Number.isFinite(file.size) && file.size > MAX_IMPORT_FILE_SIZE)) {
+        showToast('Import file is too large. Maximum size is 2 MB.', 'error');
+        return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
         try {
-            const data = JSON.parse(e.target.result);
-            if (!data || typeof data !== 'object' || Array.isArray(data) || !validateImportedSections(data.sections)) {
-                showToast('Invalid JSON format. Expected a CV Forge export file.', 'error');
+            const raw = String(e.target.result ?? '');
+            if (raw.length > MAX_IMPORT_FILE_SIZE) {
+                showToast('Import file is too large. Maximum size is 2 MB.', 'error');
                 return;
             }
-            if (data.settings !== undefined && (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings))) {
-                showToast('Invalid JSON format. Expected a CV Forge export file.', 'error');
+            const data = JSON.parse(raw);
+            if (!data || typeof data !== 'object' || Array.isArray(data) ||
+                !validateImportedSections(data.sections) || !validateImportedSettings(data.settings)) {
+                showToast('Invalid JSON format. Expected a supported CV Forge export file.', 'error');
                 return;
             }
+
+            // Sanitize every section before changing the editor, so a bad import cannot
+            // leave the current résumé partially replaced.
+            const sanitizedSections = data.sections.map(sec => ({
+                type: sec.type,
+                content: sanitizeImportedHtml(sec.html),
+            }));
+
             snapshotForUndo();
             const paper = getResumePaper();
             paper.querySelectorAll('.resume-section-wrapper').forEach(w => w.remove());
 
-            data.sections.forEach(sec => {
+            sanitizedSections.forEach(sec => {
                 const wrapper = document.createElement('div');
                 wrapper.className = 'resume-section-wrapper';
                 const section = document.createElement('div');
                 section.className = 'resume-section';
                 section.setAttribute('data-section', sec.type);
-                section.innerHTML = sec.html;
+                section.appendChild(sec.content);
                 wrapper.appendChild(section);
                 attachSectionToolbar(wrapper);
                 makeSectionReorderable(wrapper);
@@ -1553,7 +1682,7 @@ function importFromJSON(file) {
             updateAll();
             showToast('Resume imported successfully', 'success');
         } catch (_) {
-            showToast('Failed to parse JSON file.', 'error');
+            showToast('Failed to import JSON. Check the file and try again.', 'error');
         }
     };
     reader.readAsText(file);
@@ -1975,6 +2104,9 @@ if (typeof module !== 'undefined' && module.exports) {
         plainTextBlocksFromHtml,
         plainTextFromSections,
         writeStorageEntries,
+        validateImportedSections,
+        validateImportedSettings,
+        sanitizeImportedHtml,
     };
 }
 
