@@ -51,7 +51,7 @@ python -m http.server 8000
 
 Then open http://localhost:8000.
 
-The editor itself is client-side. The HTML loads html2pdf.js from cdnjs and Google Fonts from Google Fonts; PDF generation and remote fonts therefore require a network connection. If those services are unavailable, the editor can still be used, with browser print available as an alternative export path.
+The editor itself is client-side. The HTML loads html2pdf.js from cdnjs and Google Fonts from Google Fonts; PDF generation and remote fonts therefore require a network connection. If html2pdf.js is unavailable, Export PDF opens the browser print dialog so the resume can still be saved as PDF with the print stylesheet and its links. If those services are unavailable, the editor can still be used, with browser print available as an alternative export path.
 
 ### Keyboard shortcuts
 
