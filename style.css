@@ -1172,7 +1172,9 @@ body {
     .progress-track,
     .section-toolbar,
     .word-count-bar,
-    .toast-container {
+    .toast-container,
+    .command-palette-overlay,
+    .panel-overlay {
         display: none !important;
     }
 

@@ -1126,9 +1126,15 @@ function setupExport() {
     }
 }
 
+// html2pdf.js comes from a CDN, so PDF export falls back to browser print when it is missing.
+function resolvePdfExport(library) {
+    return typeof library === 'function' ? 'html2pdf' : 'print';
+}
+
 function exportToPDF() {
-    if (typeof html2pdf === 'undefined') {
-        showToast('PDF library not loaded. Please refresh and try again.', 'error');
+    if (resolvePdfExport(typeof html2pdf === 'undefined' ? undefined : html2pdf) === 'print') {
+        showToast('PDF library unavailable. Opening the browser print dialog instead.', 'info');
+        window.print();
         return;
     }
 
@@ -2107,6 +2113,7 @@ if (typeof module !== 'undefined' && module.exports) {
         validateImportedSections,
         validateImportedSettings,
         sanitizeImportedHtml,
+        resolvePdfExport,
     };
 }
 
